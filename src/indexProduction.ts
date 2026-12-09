@@ -27,6 +27,7 @@ const allowedOrigins = [
   'capacitor://localhost',          // Capacitor Android/iOS
   'https://localhost',               // Capacitor fallback
   'http://localhost:8080',          // local dev
+  'http://tauri.localhost', 'https://tauri.localhost',
 ]
 app.use(cors({
   origin: (origin, callback) => {

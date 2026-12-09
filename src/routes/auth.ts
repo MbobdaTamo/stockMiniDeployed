@@ -141,11 +141,31 @@ router.post('/google/mobile', async (req: Request, res: Response) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Google OAuth – Web (browser redirect flow)
 // ─────────────────────────────────────────────────────────────────────────────
+const desktopSessions = new Map<string, { token: string; shopId: string | null; premiumExpireAt: any; exp: number }>()
 
-router.get(
+// Replace the existing GET /google route
+router.get('/google', (req, res, next) => {
+  const sid = typeof req.query.sid === 'string' ? req.query.sid : ''
+  passport.authenticate('google', {
+    scope: ['profile', 'email'],
+    session: false,
+    state: sid ? `desktop:${sid}` : undefined,
+  })(req, res, next)
+})
+
+// New route
+router.get('/desktop/poll', (req, res) => {
+  const sid = String(req.query.sid ?? '')
+  const s   = desktopSessions.get(sid)
+  if (!s || s.exp < Date.now()) { res.status(202).json({ pending: true }); return }
+  desktopSessions.delete(sid)          // one-time use
+  res.json({ token: s.token, shopId: s.shopId, premiumExpireAt: s.premiumExpireAt })
+})
+
+/* router.get(
   '/google',
   passport.authenticate('google', { scope: ['profile', 'email'], session: false })
-)
+) */
 
 router.get(
   '/google/callback',
@@ -153,12 +173,29 @@ router.get(
     session:         false,
     failureRedirect: `${process.env.FRONTEND_URL}/login?error=google`,
   }),
-  (req: Request, res: Response) => {
+  /* (req: Request, res: Response) => {
     const user  = req.user as User
     const token = signToken(user)
     res.redirect(
       `${process.env.FRONTEND_URL}/auth/callback?token=${token}&shopId=${user.shopId}&premiumExpireAt=${user.premiumExpireAt}`
     )
+  } */
+
+  (req: Request, res: Response) => {
+  const user  = req.user as User
+  const token = signToken(user)
+  const state = String(req.query.state ?? '')
+
+  if (state.startsWith('desktop:')) {
+    desktopSessions.set(state.slice(8), {
+      token, shopId: user.shopId, premiumExpireAt: user.premiumExpireAt,
+      exp: Date.now() + 5 * 60_000,
+    })
+    res.send('<html><body style="font-family:sans-serif;text-align:center;padding:60px">' +
+             '<h2>Connexion réussie ✓</h2><p>Vous pouvez fermer cette page et retourner à Easycaisse.</p></body></html>')
+    return
+  }
+    res.redirect(`${process.env.FRONTEND_URL}/auth/callback?token=${token}&shopId=${user.shopId}&premiumExpireAt=${user.premiumExpireAt}`)
   }
 )
 

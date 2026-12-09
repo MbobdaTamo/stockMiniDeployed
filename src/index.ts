@@ -17,7 +17,8 @@ const PORT = Number(process.env.PORT) || 3000
 // ── Middleware ───────────────────────────────────────────────────────────────
 
 app.use(cors({
-  origin:      process.env.FRONTEND_URL || 'http://localhost:8080',
+  origin: [process.env.FRONTEND_URL!, 'http://tauri.localhost', 'https://tauri.localhost',
+           'http://localhost'],
   credentials: true,
 }))
 app.use(express.json())
